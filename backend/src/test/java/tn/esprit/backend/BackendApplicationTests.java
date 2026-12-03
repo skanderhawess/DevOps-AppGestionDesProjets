@@ -8,6 +8,7 @@ class BackendApplicationTests {
 
     @Test
     void contextLoads() {
+        // Vérifie seulement que le contexte Spring démarre sans erreur
     }
 
 }

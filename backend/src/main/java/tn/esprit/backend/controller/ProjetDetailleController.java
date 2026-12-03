@@ -10,19 +10,18 @@ import java.util.List;
 @RestController
 @RequestMapping("/projet-detaille")
 @AllArgsConstructor
-@CrossOrigin("*")
+@CrossOrigin("http://localhost:4200")
 public class ProjetDetailleController {
 
-    IProjetDetailleService projetDetailleService;
-
+    private final IProjetDetailleService projetDetailleService;
     @PostMapping("/add")
-    public ProjetDetaille addProjetDetaille(@RequestBody ProjetDetaille projetDetaille) {
-        return projetDetailleService.addProjetDetaille(projetDetaille);
+    public ProjetDetaille addProjetDetaille(@RequestBody ProjetDetailleDTO dto) {
+        return projetDetailleService.addProjetDetaille(dto.toEntity());
     }
 
     @PutMapping("/update")
-    public ProjetDetaille updateProjetDetaille(@RequestBody ProjetDetaille projetDetaille) {
-        return projetDetailleService.updateProjetDetaille(projetDetaille);
+    public ProjetDetaille updateProjetDetaille(@RequestBody ProjetDetailleDTO dto) {
+        return projetDetailleService.updateProjetDetaille(dto.toEntity());
     }
 
     @DeleteMapping("/delete/{id}")

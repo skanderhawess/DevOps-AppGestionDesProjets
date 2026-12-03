@@ -16,13 +16,13 @@ public class EntrepriseController {
     IEntrepriseService entrepriseService;
 
     @PostMapping("/add")
-    public Entreprise addEntreprise(@RequestBody Entreprise entreprise) {
-        return entrepriseService.addEntreprise(entreprise);
+    public Entreprise addEntreprise(@RequestBody EntrepriseDTO dto) {
+        return entrepriseService.addEntreprise(dto.toEntity());
     }
 
     @PutMapping("/update")
-    public Entreprise updateEntreprise(@RequestBody Entreprise entreprise) {
-        return entrepriseService.updateEntreprise(entreprise);
+    public Entreprise updateEntreprise(@RequestBody EntrepriseDTO dto) {
+        return entrepriseService.updateEntreprise(dto.toEntity());
     }
 
     @DeleteMapping("/delete/{id}")
