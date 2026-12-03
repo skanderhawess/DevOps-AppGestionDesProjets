@@ -25,6 +25,10 @@ pipeline {
 
         // Docker Hub : remplacer par VOTRE nom d'utilisateur Docker Hub
         DOCKERHUB_USER = 'skanderhawess'
+
+        // SonarQube (conteneur lancé avec : docker run -d --name sonarqube -p 9000:9000 sonarqube:community)
+        SONAR_URL      = 'http://localhost:9000'
+        SONAR_PROJECT  = 'AppGestionDesProjets'
     }
 
     stages {
@@ -43,6 +47,23 @@ pipeline {
                 dir('backend') {
                     sh 'mvn -v'
                     sh 'mvn clean package -DskipTests'
+                }
+            }
+        }
+
+        stage('Analyse qualité SonarQube') {
+            steps {
+                dir('backend') {
+                    // Le token SonarQube est stocké dans Jenkins : credential 'sonar-token' (type Secret text)
+                    withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                        sh '''
+                            mvn sonar:sonar \
+                                -Dsonar.projectKey=${SONAR_PROJECT} \
+                                -Dsonar.projectName=${SONAR_PROJECT} \
+                                -Dsonar.host.url=${SONAR_URL} \
+                                -Dsonar.token=${SONAR_TOKEN}
+                        '''
+                    }
                 }
             }
         }
