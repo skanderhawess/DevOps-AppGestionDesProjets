@@ -22,6 +22,9 @@ pipeline {
         DOCKER_NETWORK = 'app-net'
         DB_CONTAINER   = 'mysql-db'
         APP_PORT       = '8081'   // port sur la VM (8080 est déjà pris par Jenkins)
+
+        // Docker Hub : remplacer par VOTRE nom d'utilisateur Docker Hub
+        DOCKERHUB_USER = 'skanderhawess'
     }
 
     stages {
@@ -51,6 +54,22 @@ pipeline {
                     sh 'docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} -t ${IMAGE_NAME}:latest .'
                     sh 'docker images ${IMAGE_NAME}'
                 }
+            }
+        }
+
+        stage('Push Docker Hub') {
+            steps {
+                // Le credential 'dockerhub-credentials' est créé dans Administrer Jenkins > Credentials
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
+                                                  usernameVariable: 'DOCKER_USER',
+                                                  passwordVariable: 'DOCKER_PASS')]) {
+                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
+                    sh 'docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${DOCKERHUB_USER}/${IMAGE_NAME}:${BUILD_NUMBER}'
+                    sh 'docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${DOCKERHUB_USER}/${IMAGE_NAME}:latest'
+                    sh 'docker push ${DOCKERHUB_USER}/${IMAGE_NAME}:${BUILD_NUMBER}'
+                    sh 'docker push ${DOCKERHUB_USER}/${IMAGE_NAME}:latest'
+                }
+                sh 'docker logout'
             }
         }
 
