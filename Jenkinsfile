@@ -14,7 +14,14 @@ pipeline {
 
     environment {
         // Fork de skanderhawess
-        REPO_URL = 'https://github.com/skanderhawess/DevOps-AppGestionDesProjets.git'
+        REPO_URL       = 'https://github.com/skanderhawess/DevOps-AppGestionDesProjets.git'
+
+        // Docker
+        IMAGE_NAME     = 'app-gestion-projets'
+        CONTAINER_NAME = 'app-gestion-projets'
+        DOCKER_NETWORK = 'app-net'
+        DB_CONTAINER   = 'mysql-db'
+        APP_PORT       = '8081'   // port sur la VM (8080 est déjà pris par Jenkins)
     }
 
     stages {
@@ -36,12 +43,76 @@ pipeline {
                 }
             }
         }
+
+        stage('Build image Docker') {
+            steps {
+                // Le Dockerfile est dans backend/, à côté du pom.xml
+                dir('backend') {
+                    sh 'docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} -t ${IMAGE_NAME}:latest .'
+                    sh 'docker images ${IMAGE_NAME}'
+                }
+            }
+        }
+
+        stage('Lancer le conteneur') {
+            steps {
+                // Réseau Docker commun à l'application et à MySQL
+                sh 'docker network inspect ${DOCKER_NETWORK} > /dev/null 2>&1 || docker network create ${DOCKER_NETWORK}'
+
+                // MySQL (l'application en a besoin) : créé seulement s'il n'existe pas encore
+                sh '''
+                    if [ -z "$(docker ps -aq -f name=^${DB_CONTAINER}$)" ]; then
+                        docker run -d --name ${DB_CONTAINER} --network ${DOCKER_NETWORK} \
+                            -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=test_db \
+                            mysql:8.0
+                    else
+                        docker start ${DB_CONTAINER}
+                    fi
+                '''
+
+                // Attendre que MySQL soit prêt (jusqu'à 2 minutes au premier lancement)
+                sh '''
+                    for i in $(seq 1 60); do
+                        docker exec ${DB_CONTAINER} mysqladmin ping -h 127.0.0.1 -uroot -proot --silent && exit 0
+                        sleep 2
+                    done
+                    echo "MySQL ne répond pas" && exit 1
+                '''
+
+                // Supprimer l'ancien conteneur de l'application puis lancer le nouveau
+                sh 'docker rm -f ${CONTAINER_NAME} || true'
+                sh '''
+                    docker run -d --name ${CONTAINER_NAME} --network ${DOCKER_NETWORK} \
+                        --restart unless-stopped \
+                        -p ${APP_PORT}:8080 \
+                        -e SPRING_DATASOURCE_URL="jdbc:mysql://${DB_CONTAINER}:3306/test_db?createDatabaseIfNotExist=true" \
+                        ${IMAGE_NAME}:${BUILD_NUMBER}
+                '''
+            }
+        }
+
+        stage('Vérifier le conteneur') {
+            steps {
+                sh 'docker ps'
+                // On attend que Spring Boot réponde (jusqu'à 1 minute)
+                sh '''
+                    for i in $(seq 1 30); do
+                        if curl -sf http://localhost:${APP_PORT}/entreprise/all; then
+                            echo ""; echo "Application OK sur le port ${APP_PORT}"; exit 0
+                        fi
+                        sleep 2
+                    done
+                    docker logs --tail 50 ${CONTAINER_NAME}
+                    exit 1
+                '''
+            }
+        }
     }
 
     post {
         success {
             archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
-            echo 'Build réussi : le .jar est dans backend/target/'
+            echo "Build réussi : image ${IMAGE_NAME}:${BUILD_NUMBER} créée, conteneur ${CONTAINER_NAME} lancé sur http://<IP-VM>:${APP_PORT}"
         }
         failure {
             echo 'Le build a échoué, voir la Console Output.'
