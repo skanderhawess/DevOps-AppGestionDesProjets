@@ -11,10 +11,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/equipe")
 @AllArgsConstructor
-@CrossOrigin("*")
+@CrossOrigin("http://localhost:4200")
 public class EquipeController {
 
-    IEquipeService equipeService;
+   private final IEquipeService equipeService;
 
     @PostMapping("/add")
     public Equipe addEquipe(@RequestBody EquipeDTO dto) {
