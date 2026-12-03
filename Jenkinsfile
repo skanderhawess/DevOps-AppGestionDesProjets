@@ -57,7 +57,7 @@ pipeline {
                     // Le token SonarQube est stocké dans Jenkins : credential 'sonar-token' (type Secret text)
                     withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
                         sh '''
-                            mvn sonar:sonar \
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
                                 -Dsonar.projectKey=${SONAR_PROJECT} \
                                 -Dsonar.projectName=${SONAR_PROJECT} \
                                 -Dsonar.host.url=${SONAR_URL} \
