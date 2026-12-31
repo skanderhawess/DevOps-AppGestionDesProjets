@@ -147,6 +147,35 @@ pipeline {
                 '''
             }
         }
+                stage('Déploiement Kubernetes') {
+            steps {
+                // Jenkins arrive-t-il à joindre le cluster ?
+                sh 'kubectl get nodes'
+
+                // MySQL d'abord, car Spring Boot en a besoin
+                sh 'kubectl apply -f k8s/mysql-deployment.yaml'
+                sh 'kubectl rollout status deployment/mysql -n devops --timeout=300s'
+
+                // Backend : on utilise l'image que ce build vient de pousser sur Docker Hub
+                sh '''
+                    sed "s|image: .*|image: ${DOCKERHUB_USER}/${IMAGE_NAME}:${BUILD_NUMBER}|" k8s/spring-deployment.yaml > spring-build.yaml
+                    kubectl apply -f spring-build.yaml
+                '''
+                sh 'kubectl apply -f k8s/frontend-deployment.yaml'
+
+                // Attendre que les nouveaux pods soient prêts
+                sh 'kubectl rollout status deployment/spring -n devops --timeout=300s'
+                sh 'kubectl rollout status deployment/frontend -n devops --timeout=300s'
+
+                // Vérification : pods, services, puis appel de l'API
+                sh 'kubectl get pods,svc -n devops -o wide'
+                sh '''
+                    NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+                    curl -sf --retry 20 --retry-delay 3 --retry-all-errors http://${NODE_IP}:30081/entreprise/all
+                    echo " -> Backend OK sur Kubernetes"
+                '''
+            }
+        }
     }
 
     post {
